@@ -1,10 +1,11 @@
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.errors import APIError
 from app.models import Food
-from app.schemas import FoodSearch
+from app.schemas import FoodCreate, FoodSearch, FoodUpdate
 
 
 def _like_pattern(value: str) -> str:
@@ -44,3 +45,43 @@ def get_food(session: Session, food_id: int) -> Food:
             details={"food_id": food_id},
         )
     return food
+
+
+def _food_code_conflict(food_cd: str) -> APIError:
+    return APIError(
+        status_code=409,
+        code="food_code_conflict",
+        message="Food code already exists.",
+        details={"food_cd": food_cd},
+    )
+
+
+def create_food(session: Session, data: FoodCreate) -> Food:
+    food = Food(**data.model_dump())
+    session.add(food)
+    try:
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        raise _food_code_conflict(data.food_cd) from error
+    session.refresh(food)
+    return food
+
+
+def update_food(session: Session, food_id: int, data: FoodUpdate) -> Food:
+    food = get_food(session, food_id)
+    changes = data.model_dump(exclude_unset=True)
+    for field, value in changes.items():
+        setattr(food, field, value)
+    try:
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        raise _food_code_conflict(str(changes["food_cd"])) from error
+    session.refresh(food)
+    return food
+
+
+def delete_food(session: Session, food_id: int) -> None:
+    session.delete(get_food(session, food_id))
+    session.commit()

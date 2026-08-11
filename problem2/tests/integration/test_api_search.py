@@ -140,6 +140,7 @@ def test_food_search_paginates_in_id_order(client: TestClient, seeded_foods: lis
     "params",
     [
         {"page": 0},
+        {"page": 1_000_000_001},
         {"size": 0},
         {"size": 101},
         {"food_name": "   "},

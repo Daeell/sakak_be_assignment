@@ -27,8 +27,15 @@ def _request_id(request: Request) -> str:
     return str(getattr(request.state, "request_id", uuid4().hex))
 
 
+def _add_response_headers(request: Request, response: Response) -> None:
+    response.headers["x-request-id"] = _request_id(request)
+    response.headers["x-content-type-options"] = "nosniff"
+    response.headers["x-frame-options"] = "DENY"
+    response.headers["referrer-policy"] = "no-referrer"
+
+
 def _error_response(request: Request, error: APIError) -> JSONResponse:
-    return JSONResponse(
+    response = JSONResponse(
         status_code=error.status_code,
         content={
             "error": {
@@ -39,6 +46,8 @@ def _error_response(request: Request, error: APIError) -> JSONResponse:
             }
         },
     )
+    _add_response_headers(request, response)
+    return response
 
 
 def create_app() -> FastAPI:
@@ -54,10 +63,7 @@ def create_app() -> FastAPI:
             supplied_id if REQUEST_ID_PATTERN.fullmatch(supplied_id) else uuid4().hex
         )
         response = await call_next(request)
-        response.headers["x-request-id"] = request.state.request_id
-        response.headers["x-content-type-options"] = "nosniff"
-        response.headers["x-frame-options"] = "DENY"
-        response.headers["referrer-policy"] = "no-referrer"
+        _add_response_headers(request, response)
         return response
 
     @app.exception_handler(APIError)
@@ -95,7 +101,11 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(Exception)
     def handle_unexpected_error(request: Request, error: Exception) -> JSONResponse:
-        logger.exception("Unhandled request error", exc_info=error)
+        logger.exception(
+            "Unhandled request error",
+            exc_info=error,
+            extra={"request_id": _request_id(request)},
+        )
         return _error_response(
             request,
             APIError(500, "internal_error", "An internal error occurred."),

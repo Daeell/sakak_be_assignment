@@ -121,7 +121,12 @@ class FoodSearch(BaseModel):
         default=None,
         description="Trimmed exact match. This query name maps to response field food_cd.",
     )
-    page: int = Field(default=1, ge=1, description="One-based page number.")
+    page: int = Field(
+        default=1,
+        ge=1,
+        le=1_000_000_000,
+        description="One-based page number (maximum 1,000,000,000).",
+    )
     size: int = Field(default=20, ge=1, le=100, description="Items per page (maximum 100).")
 
 
