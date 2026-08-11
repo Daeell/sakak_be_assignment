@@ -35,6 +35,7 @@ addopts = [
     "--cov-fail-under=90",
 ]
 markers = ["integration: requires a Docker-backed PostgreSQL container"]
+pythonpath = ["."]
 testpaths = ["tests"]
 
 [tool.ruff]
