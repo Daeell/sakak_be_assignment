@@ -12,11 +12,17 @@ from pydantic import (
 
 FoodCode = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=50, pattern=r"^[\w.-]+$"),
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=50,
+        pattern=r"^[A-Za-z0-9_.-]+$",
+    ),
     AfterValidator(str.upper),
 ]
 GroupName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
+SearchTerm = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
 ResearchYear = Annotated[int, Field(ge=1900, le=2100)]
 ServingSize = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]
 Nutrient = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
@@ -97,3 +103,42 @@ class FoodRead(FoodBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+
+
+class FoodSearch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    food_name: SearchTerm | None = Field(
+        default=None,
+        description="Trimmed, case-insensitive partial match against food_name.",
+    )
+    research_year: ResearchYear | None = Field(default=None, description="Exact year match.")
+    maker_name: SearchTerm | None = Field(
+        default=None,
+        description="Trimmed, case-insensitive partial match against maker_name.",
+    )
+    food_code: FoodCode | None = Field(
+        default=None,
+        description="Trimmed exact match. This query name maps to response field food_cd.",
+    )
+    page: int = Field(default=1, ge=1, description="One-based page number.")
+    size: int = Field(default=20, ge=1, le=100, description="Items per page (maximum 100).")
+
+
+class FoodPage(BaseModel):
+    items: list[FoodRead]
+    page: int
+    size: int
+    total: int
+    total_pages: int
+
+
+class ErrorDetail(BaseModel):
+    code: str
+    message: str
+    details: Any
+    request_id: str
+
+
+class ErrorResponse(BaseModel):
+    error: ErrorDetail
