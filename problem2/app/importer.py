@@ -92,6 +92,12 @@ class ImportSummary:
             self.issues.append(ImportIssue(row_number, reason))
 
 
+class ImportRejectedError(ValueError):
+    def __init__(self, summary: ImportSummary) -> None:
+        self.summary = summary
+        super().__init__(f"import rejected with {summary.failed} invalid rows")
+
+
 def iter_xlsx_rows(path: str | Path) -> Iterator[SourceRow]:
     with catch_warnings():
         filterwarnings("ignore", message="Workbook contains no default style", category=UserWarning)
@@ -182,15 +188,15 @@ def import_foods(session: Session, path: str | Path, batch_size: int = 500) -> I
                 summary.report(parsed.row_number, f"conflicting duplicate {parsed.food.food_cd}")
             continue
         seen[parsed.food.food_cd] = signature
-        for warning in parsed.warnings:
-            summary.warnings += 1
-            summary.report(parsed.row_number, warning)
+        summary.warnings += len(parsed.warnings)
         batch.append(values)
         if len(batch) >= batch_size:
             _flush_batch(session, batch, summary)
             batch.clear()
     if batch:
         _flush_batch(session, batch, summary)
+    if summary.failed:
+        raise ImportRejectedError(summary)
     return summary
 
 

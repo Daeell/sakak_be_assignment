@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Any
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from openpyxl import Workbook
 
@@ -58,4 +59,18 @@ def write_source_workbook(
     for row in rows:
         worksheet.append([row.get(header) for header in selected_headers])
     workbook.save(path)
+    return path
+
+
+def set_incorrect_dimension(path: Path) -> Path:
+    rewritten = path.with_name(f"rewritten-{path.name}")
+    with ZipFile(path) as source, ZipFile(rewritten, "w", ZIP_DEFLATED) as target:
+        for entry in source.infolist():
+            data = source.read(entry.filename)
+            if entry.filename == "xl/worksheets/sheet1.xml":
+                start = data.index(b"<dimension ")
+                end = data.index(b"/>", start) + 2
+                data = data[:start] + b'<dimension ref="A1:A1"/>' + data[end:]
+            target.writestr(entry, data)
+    rewritten.replace(path)
     return path

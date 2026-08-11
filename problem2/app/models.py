@@ -10,10 +10,14 @@ class Food(Base):
     __tablename__ = "foods"
     __table_args__ = (
         CheckConstraint(
-            "btrim(food_cd) <> '' AND btrim(group_name) <> '' "
-            "AND btrim(food_name) <> '' AND btrim(maker_name) <> '' "
-            "AND btrim(ref_name) <> ''",
+            "food_cd !~ '^[[:space:]]*$' AND group_name !~ '^[[:space:]]*$' "
+            "AND food_name !~ '^[[:space:]]*$' AND maker_name !~ '^[[:space:]]*$' "
+            "AND ref_name !~ '^[[:space:]]*$'",
             name="ck_foods_required_text_not_blank",
+        ),
+        CheckConstraint(
+            "food_cd ~ '^[A-Z0-9_.-]+$'",
+            name="ck_foods_food_cd_canonical",
         ),
         CheckConstraint(
             "research_year BETWEEN 1900 AND 2100",

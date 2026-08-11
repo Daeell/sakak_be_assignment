@@ -41,6 +41,11 @@ def test_food_create_accepts_missing_optional_nutrients() -> None:
     assert food.trans_fat is None
 
 
+def test_food_code_rejects_non_ascii_case_expansion() -> None:
+    with pytest.raises(ValidationError):
+        FoodCreate.model_validate(food_payload(food_cd="ß" * 50))
+
+
 def test_food_update_rejects_empty_body() -> None:
     with pytest.raises(ValidationError, match="at least one field"):
         FoodUpdate.model_validate({})
