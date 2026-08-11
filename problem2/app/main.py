@@ -1,7 +1,7 @@
 import logging
 import re
 from collections.abc import Awaitable, Callable
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Request
@@ -17,6 +17,7 @@ from starlette.responses import Response
 from app.api import router
 from app.database import get_session
 from app.errors import APIError
+from app.schemas import ErrorResponse
 
 logger = logging.getLogger(__name__)
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
@@ -50,8 +51,14 @@ def _error_response(request: Request, error: APIError) -> JSONResponse:
     return response
 
 
+def _validation_details(error: RequestValidationError) -> list[dict[str, Any]]:
+    return [
+        {key: value for key, value in detail.items() if key != "input"} for detail in error.errors()
+    ]
+
+
 def create_app() -> FastAPI:
-    app = FastAPI(title="Food Nutrition API", version="1.0.0")
+    app = FastAPI(title="Food Nutrition API", version="0.1.0")
 
     @app.middleware("http")
     async def add_request_context(
@@ -81,7 +88,7 @@ def create_app() -> FastAPI:
                 status_code=422,
                 code="validation_error",
                 message="Request validation failed.",
-                details=error.errors(),
+                details=_validation_details(error),
             ),
         )
 
@@ -111,7 +118,11 @@ def create_app() -> FastAPI:
             APIError(500, "internal_error", "An internal error occurred."),
         )
 
-    @app.get("/health", tags=["operations"])
+    @app.get(
+        "/health",
+        tags=["operations"],
+        responses={503: {"model": ErrorResponse, "description": "Database unavailable"}},
+    )
     def health(session: HealthSession) -> dict[str, str]:
         try:
             session.execute(select(1))

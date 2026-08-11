@@ -2,14 +2,14 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 from app import models  # noqa: F401
-from app.config import get_settings
+from app.config import escape_alembic_url, get_settings
 from app.database import Base
 
 config = context.config
 target_metadata = Base.metadata
 
 if not config.get_main_option("sqlalchemy.url"):
-    config.set_main_option("sqlalchemy.url", get_settings().database_url)
+    config.set_main_option("sqlalchemy.url", escape_alembic_url(get_settings().database_url))
 
 
 def run_migrations_offline() -> None:

@@ -9,6 +9,7 @@ from app.services import create_food, delete_food, get_food, search_foods, updat
 
 router = APIRouter(prefix="/api/v1/foods", tags=["foods"])
 SessionDependency = Annotated[Session, Depends(get_session)]
+FoodId = Annotated[int, Path(ge=1, le=9_223_372_036_854_775_807)]
 ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     404: {"model": ErrorResponse, "description": "Food not found"},
     409: {"model": ErrorResponse, "description": "Food code already exists"},
@@ -50,10 +51,10 @@ def create_food_endpoint(
 @router.get(
     "/{food_id}",
     response_model=FoodRead,
-    responses=ERROR_RESPONSES,
+    responses={404: ERROR_RESPONSES[404], 422: ERROR_RESPONSES[422]},
 )
 def read_food(
-    food_id: Annotated[int, Path(ge=1)],
+    food_id: FoodId,
     session: SessionDependency,
 ) -> FoodRead:
     return FoodRead.model_validate(get_food(session, food_id))
@@ -65,7 +66,7 @@ def read_food(
     responses=ERROR_RESPONSES,
 )
 def patch_food(
-    food_id: Annotated[int, Path(ge=1)],
+    food_id: FoodId,
     data: FoodUpdate,
     session: SessionDependency,
 ) -> FoodRead:
@@ -79,7 +80,7 @@ def patch_food(
     responses={404: ERROR_RESPONSES[404], 422: ERROR_RESPONSES[422]},
 )
 def remove_food(
-    food_id: Annotated[int, Path(ge=1)],
+    food_id: FoodId,
     session: SessionDependency,
 ) -> Response:
     delete_food(session, food_id)

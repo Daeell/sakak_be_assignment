@@ -9,6 +9,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://foods:foods@localhost:5432/foods"
 
 
+def escape_alembic_url(database_url: str) -> str:
+    return database_url.replace("%", "%%")
+
+
 @lru_cache
 def get_settings() -> Settings:
     return Settings()

@@ -10,6 +10,8 @@ from app.models import Food
 from app.schemas import FoodCreate
 from tests.factories import food_payload
 
+pytestmark = pytest.mark.integration
+
 FOOD_FIELDS = {
     "id",
     "food_cd",
@@ -84,6 +86,7 @@ def test_health_and_openapi_describe_food_code_alias(client: TestClient) -> None
     parameters = schema["paths"]["/api/v1/foods"]["get"]["parameters"]
     food_code = next(parameter for parameter in parameters if parameter["name"] == "food_code")
     assert "food_cd" in food_code["description"]
+    assert schema["paths"]["/health"]["get"]["responses"]["503"]["description"]
 
 
 @pytest.mark.parametrize(
@@ -93,6 +96,7 @@ def test_health_and_openapi_describe_food_code_alias(client: TestClient) -> None
         ({"maker_name": " seoul "}, ["D000101", "D000103"]),
         ({"research_year": 2020}, ["D000102", "D000103"]),
         ({"food_code": " d000102 "}, ["D000102"]),
+        ({"food_code": "D00010"}, []),
         (
             {"food_name": " spicy ", "research_year": 2020, "maker_name": " BUSAN "},
             ["D000102"],
@@ -113,24 +117,29 @@ def test_food_search_filters_are_normalized_and_combined(
 
 
 def test_food_search_paginates_in_id_order(client: TestClient, seeded_foods: list[Food]) -> None:
-    first = client.get("/api/v1/foods", params={"page": 1, "size": 2}).json()
-    second = client.get("/api/v1/foods", params={"page": 2, "size": 2}).json()
-    empty = client.get("/api/v1/foods", params={"page": 3, "size": 2}).json()
+    first = client.get("/api/v1/foods", params={"page": 1, "size": 3}).json()
+    second = client.get("/api/v1/foods", params={"page": 2, "size": 3}).json()
+    empty = client.get("/api/v1/foods", params={"page": 3, "size": 3}).json()
 
-    assert [item["food_cd"] for item in first["items"]] == ["D000101", "D000102"]
-    assert [item["food_cd"] for item in second["items"]] == ["D000103", "D000104"]
+    assert [item["food_cd"] for item in first["items"]] == [
+        "D000101",
+        "D000102",
+        "D000103",
+    ]
+    assert all(set(item) == FOOD_FIELDS for item in first["items"])
+    assert [item["food_cd"] for item in second["items"]] == ["D000104"]
     assert empty["items"] == []
     assert first | {"items": []} == {
         "items": [],
         "page": 1,
-        "size": 2,
+        "size": 3,
         "total": 4,
         "total_pages": 2,
     }
     assert empty | {"items": []} == {
         "items": [],
         "page": 3,
-        "size": 2,
+        "size": 3,
         "total": 4,
         "total_pages": 2,
     }
@@ -144,6 +153,7 @@ def test_food_search_paginates_in_id_order(client: TestClient, seeded_foods: lis
         {"size": 0},
         {"size": 101},
         {"food_name": "   "},
+        {"food_name": "invalid\u0000name"},
         {"maker_name": ""},
         {"food_code": "   "},
         {"research_year": ""},

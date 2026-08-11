@@ -10,6 +10,13 @@ from pydantic import (
     model_validator,
 )
 
+
+def reject_nul(value: str) -> str:
+    if "\x00" in value:
+        raise ValueError("NUL characters are not allowed")
+    return value
+
+
 FoodCode = Annotated[
     str,
     StringConstraints(
@@ -20,9 +27,21 @@ FoodCode = Annotated[
     ),
     AfterValidator(str.upper),
 ]
-GroupName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
-SearchTerm = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
+GroupName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
+    AfterValidator(reject_nul),
+]
+Name = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=255),
+    AfterValidator(reject_nul),
+]
+SearchTerm = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=255),
+    AfterValidator(reject_nul),
+]
 ResearchYear = Annotated[int, Field(ge=1900, le=2100)]
 ServingSize = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]
 Nutrient = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]

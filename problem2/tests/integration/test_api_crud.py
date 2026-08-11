@@ -1,3 +1,4 @@
+import json
 from typing import Any, cast
 
 import pytest
@@ -9,6 +10,8 @@ from sqlalchemy.orm import Session
 from app.models import Food
 from tests.factories import food_payload
 from tests.integration.test_api_search import FOOD_FIELDS
+
+pytestmark = pytest.mark.integration
 
 
 def json_payload(**changes: Any) -> dict[str, Any]:
@@ -76,6 +79,7 @@ def test_create_food_allows_omitted_nullable_nutrients(client: TestClient) -> No
     [
         {},
         json_payload() | {"food_name": "   "},
+        json_payload() | {"food_name": "invalid\u0000name"},
         json_payload() | {"food_cd": "not allowed!"},
         json_payload() | {"research_year": 1899},
         json_payload() | {"serving_size": 0},
@@ -86,6 +90,30 @@ def test_create_food_allows_omitted_nullable_nutrients(client: TestClient) -> No
 )
 def test_create_food_rejects_invalid_payload(client: TestClient, payload: dict[str, Any]) -> None:
     assert_error(client.post("/api/v1/foods", json=payload), 422, "validation_error")
+
+
+def test_create_food_rejects_malformed_json(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/foods",
+        content="{",
+        headers={"content-type": "application/json"},
+    )
+
+    assert_error(response, 422, "validation_error")
+
+
+def test_validation_error_does_not_echo_unencodable_input(client: TestClient) -> None:
+    payload = json_payload()
+    payload["food_name"] = "bad\ud800"
+
+    response = client.post(
+        "/api/v1/foods",
+        content=json.dumps(payload),
+        headers={"content-type": "application/json"},
+    )
+
+    assert_error(response, 422, "validation_error")
+    assert "bad" not in response.text
 
 
 def test_create_food_rejects_duplicate_code_without_extra_row(
@@ -173,10 +201,15 @@ def test_delete_food_returns_empty_204_then_not_found(client: TestClient) -> Non
 
 
 @pytest.mark.parametrize("method", ["get", "patch", "delete"])
-def test_food_id_path_rejects_nonpositive_value(client: TestClient, method: str) -> None:
+@pytest.mark.parametrize("food_id", [0, 9_223_372_036_854_775_808])
+def test_food_id_path_rejects_out_of_range_value(
+    client: TestClient,
+    method: str,
+    food_id: int,
+) -> None:
     request = getattr(client, method)
     kwargs = {"json": {"food_name": "valid"}} if method == "patch" else {}
-    assert_error(request("/api/v1/foods/0", **kwargs), 422, "validation_error")
+    assert_error(request(f"/api/v1/foods/{food_id}", **kwargs), 422, "validation_error")
 
 
 def test_routing_errors_and_request_id_use_common_envelope(client: TestClient) -> None:
