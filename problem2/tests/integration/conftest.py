@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, text
 from testcontainers.community.postgres import PostgresContainer
 
 from alembic import command
@@ -27,3 +27,12 @@ def migrated_engine(postgres_url: str) -> Iterator[Engine]:
         yield engine
     finally:
         engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def clean_foods(migrated_engine: Engine) -> Iterator[None]:
+    with migrated_engine.begin() as connection:
+        connection.execute(text("TRUNCATE TABLE foods RESTART IDENTITY"))
+    yield
+    with migrated_engine.begin() as connection:
+        connection.execute(text("TRUNCATE TABLE foods RESTART IDENTITY"))
