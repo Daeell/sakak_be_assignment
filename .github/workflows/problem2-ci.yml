@@ -1,0 +1,42 @@
+name: Problem 2 CI
+
+on:
+  pull_request:
+    paths:
+      - "problem2/**"
+      - ".github/workflows/problem2-ci.yml"
+  push:
+    branches: [main, problem_2]
+    paths:
+      - "problem2/**"
+      - ".github/workflows/problem2-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: problem2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.32"
+          enable-cache: true
+          cache-dependency-glob: problem2/uv.lock
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Check formatting
+        run: uv run ruff format --check app tests alembic
+      - name: Lint
+        run: uv run ruff check app tests alembic
+      - name: Type check
+        run: uv run mypy app tests
+      - name: Test with PostgreSQL
+        run: uv run pytest -q
+      - name: Build production image
+        run: docker build --tag food-nutrition-api:ci .
