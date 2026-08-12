@@ -1,0 +1,13 @@
+.coverage
+.env
+.git
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.venv
+README.md
+data
+tasks
+tests
+**/__pycache__
+**/*.pyc

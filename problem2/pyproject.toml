@@ -1,0 +1,56 @@
+[project]
+name = "food-nutrition-api"
+version = "0.1.0"
+description = "REST API for the Korean food nutrition dataset"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "alembic>=1.18,<2",
+    "fastapi>=0.121,<1",
+    "openpyxl>=3.1,<4",
+    "psycopg[binary]>=3.2,<4",
+    "pydantic-settings>=2.11,<3",
+    "sqlalchemy>=2.0,<3",
+    "uvicorn>=0.35,<1",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.7,<3",
+    "mypy>=1.17,<2",
+    "pytest>=8.4,<10",
+    "pytest-cov>=6,<8",
+    "ruff>=0.12,<1",
+    "testcontainers[postgres]>=4.12,<5",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+addopts = [
+    "--import-mode=importlib",
+    "--strict-markers",
+    "--cov=app",
+    "--cov-branch",
+    "--cov-report=term-missing",
+    "--cov-fail-under=90",
+]
+markers = ["integration: requires a Docker-backed PostgreSQL container"]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "RUF", "SIM", "UP"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["app", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["openpyxl.*", "testcontainers.*"]
+ignore_missing_imports = true
